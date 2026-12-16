@@ -1,7 +1,7 @@
 import asyncio
 
 from app.database import Base, engine
-from app import models
+from app import models  # noqa: F401
 
 
 async def create_schema():

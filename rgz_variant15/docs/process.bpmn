@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+    xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    id="Definitions_Admission"
+    targetNamespace="http://university.example/admission">
+
+  <bpmn:message id="Message_CorrectedDocs" name="Исправленные документы"/>
+  <bpmn:message id="Message_OriginalDocs" name="Оригинал документа"/>
+  <bpmn:collaboration id="Collaboration_Admission">
+    <bpmn:participant id="Participant_Applicant" name="Абитуриент"/>
+    <bpmn:participant id="Participant_University" name="Приёмная комиссия" processRef="Process_Admission"/>
+    <bpmn:messageFlow id="Message_Application" name="Заявление" sourceRef="Participant_Applicant" targetRef="Task_Receive"/>
+    <bpmn:messageFlow id="Message_Revision" name="Запрос доработки" sourceRef="Task_RequestRevision" targetRef="Participant_Applicant"/>
+    <bpmn:messageFlow id="Message_Resubmit" name="Исправленные документы" sourceRef="Participant_Applicant" targetRef="Event_Resubmitted" messageRef="Message_CorrectedDocs"/>
+    <bpmn:messageFlow id="Message_Original" name="Оригинал документа" sourceRef="Participant_Applicant" targetRef="Task_ReceiveOriginal" messageRef="Message_OriginalDocs"/>
+    <bpmn:messageFlow id="Message_Withdraw" name="Отзыв заявления" sourceRef="Participant_Applicant" targetRef="Start_Withdraw"/>
+    <bpmn:messageFlow id="Message_Enrolled" name="Уведомление о зачислении" sourceRef="Task_NotifyEnrolled" targetRef="Participant_Applicant"/>
+    <bpmn:messageFlow id="Message_Rejected" name="Уведомление об отказе" sourceRef="Task_NotifyRejected" targetRef="Participant_Applicant"/>
+  </bpmn:collaboration>
+
+  <bpmn:process id="Process_Admission" name="Рассмотрение заявления абитуриента" isExecutable="false">
+
+    <bpmn:laneSet id="LaneSet_Admission">
+      <bpmn:lane id="Lane_Secretary" name="Секретарь">
+        <bpmn:flowNodeRef>Start_Application</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Receive</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Documents</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_RequestRevision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_Resubmitted</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ReceiveOriginal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_ConfirmOriginal</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Committee" name="Приёмная комиссия">
+        <bpmn:flowNodeRef>Task_Score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Join</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Documents</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Score</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Decision</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Approve</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Reject</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_Enroll</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_System" name="Система">
+        <bpmn:flowNodeRef>Gateway_Split</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_RevisionTimer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Event_OriginalTimer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifyEnrolled</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_NotifyRejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Enrolled</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Rejected</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Expired</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>SubProcess_Withdraw</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <bpmn:startEvent id="Start_Application" name="Заявление получено"/>
+    <bpmn:task id="Task_Receive" name="Зарегистрировать заявление"/>
+    <bpmn:parallelGateway id="Gateway_Split" name="Начать параллельные проверки"/>
+    <bpmn:task id="Task_Documents" name="Проверить документы"/>
+    <bpmn:task id="Task_Score" name="Проверить конкурсные баллы"/>
+    <bpmn:parallelGateway id="Gateway_Join" name="Дождаться обеих проверок"/>
+    <bpmn:exclusiveGateway id="Gateway_Documents" name="Документы одобрены?"/>
+    <bpmn:exclusiveGateway id="Gateway_Score" name="Баллы достаточны?"/>
+    <bpmn:exclusiveGateway id="Gateway_Decision" name="Решение комиссии"/>
+
+    <bpmn:task id="Task_RequestRevision" name="Запросить доработку документов"/>
+    <bpmn:receiveTask id="Event_Resubmitted" name="Ожидать исправленные документы" messageRef="Message_CorrectedDocs"/>
+    <bpmn:boundaryEvent id="Event_RevisionTimer" name="Истекло 10 дней" attachedToRef="Event_Resubmitted" cancelActivity="true">
+      <bpmn:timerEventDefinition id="Timer_Revision">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P10D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+
+    <bpmn:task id="Task_Approve" name="Одобрить заявление"/>
+    <bpmn:task id="Task_Reject" name="Оформить отказ"/>
+    <bpmn:receiveTask id="Task_ReceiveOriginal" name="Ожидать оригинал документа" messageRef="Message_OriginalDocs"/>
+    <bpmn:task id="Task_ConfirmOriginal" name="Подтвердить получение оригинала"/>
+    <bpmn:boundaryEvent id="Event_OriginalTimer" name="Истекло 7 дней" attachedToRef="Task_ReceiveOriginal" cancelActivity="true">
+      <bpmn:timerEventDefinition id="Timer_Original">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P7D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:task id="Task_Enroll" name="Оформить зачисление"/>
+    <bpmn:task id="Task_NotifyEnrolled" name="Уведомить о зачислении"/>
+    <bpmn:task id="Task_NotifyRejected" name="Уведомить об отказе"/>
+
+    <bpmn:endEvent id="End_Enrolled" name="Заявление: зачислен"/>
+    <bpmn:endEvent id="End_Rejected" name="Заявление: отказано"/>
+    <bpmn:endEvent id="End_Expired" name="Заявление: закрыто по сроку"/>
+
+    <bpmn:subProcess id="SubProcess_Withdraw" name="Обработка отзыва заявления" triggeredByEvent="true">
+      <bpmn:startEvent id="Start_Withdraw" name="Получен отзыв заявления" isInterrupting="true">
+        <bpmn:messageEventDefinition id="MessageEvent_Withdraw"/>
+      </bpmn:startEvent>
+      <bpmn:task id="Task_RecordWithdraw" name="Зафиксировать отзыв заявления"/>
+      <bpmn:endEvent id="End_Withdrawn" name="Заявление: отозвано"/>
+      <bpmn:sequenceFlow id="Flow_Withdraw_1" sourceRef="Start_Withdraw" targetRef="Task_RecordWithdraw"/>
+      <bpmn:sequenceFlow id="Flow_Withdraw_2" sourceRef="Task_RecordWithdraw" targetRef="End_Withdrawn"/>
+    </bpmn:subProcess>
+
+
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Application" targetRef="Task_Receive"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Receive" targetRef="Gateway_Split"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Gateway_Split" targetRef="Task_Documents"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Gateway_Split" targetRef="Task_Score"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_Documents" targetRef="Gateway_Join"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_Score" targetRef="Gateway_Join"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Gateway_Join" targetRef="Gateway_Documents"/>
+    <bpmn:sequenceFlow id="Flow_8" name="Нет" sourceRef="Gateway_Documents" targetRef="Task_RequestRevision">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">docs_check = rejected</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_9" name="Да" sourceRef="Gateway_Documents" targetRef="Gateway_Score">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">docs_check = approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_10" name="Нет" sourceRef="Gateway_Score" targetRef="Task_Reject">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">score_check = rejected</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_11" name="Да" sourceRef="Gateway_Score" targetRef="Gateway_Decision">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">score_check = approved</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_12" name="Одобрить" sourceRef="Gateway_Decision" targetRef="Task_Approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">total_score &gt;= 140</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_13" name="Отказать" sourceRef="Gateway_Decision" targetRef="Task_Reject">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">total_score &lt; 140</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_RequestRevision" targetRef="Event_Resubmitted"/>
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Event_Resubmitted" targetRef="Task_Documents"/>
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Task_Approve" targetRef="Task_ReceiveOriginal"/>
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Task_ReceiveOriginal" targetRef="Task_ConfirmOriginal"/>
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Task_ConfirmOriginal" targetRef="Task_Enroll"/>
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_Enroll" targetRef="Task_NotifyEnrolled"/>
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Task_Reject" targetRef="Task_NotifyRejected"/>
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Task_NotifyEnrolled" targetRef="End_Enrolled"/>
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_NotifyRejected" targetRef="End_Rejected"/>
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Event_RevisionTimer" targetRef="End_Expired"/>
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Event_OriginalTimer" targetRef="End_Expired"/>
+
+  </bpmn:process>
+</bpmn:definitions>

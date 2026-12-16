@@ -1,0 +1,74 @@
+@startuml
+title Диаграмма состояний заявления абитуриента
+
+hide empty description
+skinparam shadowing false
+skinparam state {
+    BackgroundColor #EAF2F8
+    BorderColor #34495E
+    ArrowColor #34495E
+}
+
+[*] --> submitted : create
+
+state "Подано\nsubmitted" as submitted
+state "На проверке\non_check" as on_check
+state "Требует доработки\nneeds_revision" as needs_revision
+state "Готово к решению\nready_for_decision" as ready_for_decision
+state "Ожидает оригинал\nawaiting_original" as awaiting_original
+
+state "Зачислен\nenrolled" as enrolled
+state "Отказано\nrejected" as rejected
+state "Отозвано\nwithdrawn" as withdrawn
+state "Закрыто по сроку\nexpired" as expired
+
+submitted --> on_check : start_check [secretary]
+
+on_check --> on_check : check_documents [score_check = pending]
+on_check --> on_check : check_score [docs_check = pending]
+
+on_check --> needs_revision : both checks completed\n[docs_check = rejected]
+on_check --> rejected : both checks completed\n[docs_check = approved and score_check = rejected]
+on_check --> ready_for_decision : both checks completed\n[both approved]
+
+needs_revision --> on_check : resubmit [applicant]\n/reset checks
+needs_revision --> expired : expire_revision [system]\n[deadline expired]
+
+ready_for_decision --> awaiting_original : approve [score >= 140]
+ready_for_decision --> rejected : reject [reason provided]
+
+awaiting_original --> awaiting_original : confirm_original [secretary]\n/original_submitted = true
+awaiting_original --> enrolled : enroll [original_submitted = true]
+awaiting_original --> expired : expire_original [original_submitted = false]
+
+submitted --> withdrawn : withdraw [applicant]
+on_check --> withdrawn : withdraw [applicant]
+needs_revision --> withdrawn : withdraw [applicant]
+ready_for_decision --> withdrawn : withdraw [applicant]
+awaiting_original --> withdrawn : withdraw [applicant]
+
+enrolled --> [*]
+rejected --> [*]
+withdrawn --> [*]
+expired --> [*]
+
+note right of on_check
+  Две параллельные проверки:
+  1. Документы — secretary
+  2. Баллы — committee
+
+  Переход выполняется после
+  завершения обеих проверок.
+end note
+
+note right of awaiting_original
+  Срок представления оригинала:
+  7 дней
+end note
+
+note right of needs_revision
+  Срок доработки:
+  10 дней
+end note
+
+@enduml
